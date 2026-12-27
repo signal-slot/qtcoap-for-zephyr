@@ -24,11 +24,15 @@ Q_STATIC_LOGGING_CATEGORY(lcCoapClient, "qt.coap.client")
 QCoapClientPrivate::QCoapClientPrivate(QCoapProtocol *protocol, QCoapConnection *connection)
     : protocol(protocol)
     , connection(connection)
-    , workerThread(new QThread)
 {
+#if QT_CONFIG(thread)
+    workerThread = new QThread;
     protocol->moveToThread(workerThread);
     connection->moveToThread(workerThread);
     workerThread->start();
+#endif
+    // Without threads, QThread::start() starts nothing: protocol and
+    // connection stay in the client's thread, whose event loop runs them.
 }
 
 QCoapClientPrivate::~QCoapClientPrivate()
@@ -38,9 +42,11 @@ QCoapClientPrivate::~QCoapClientPrivate()
     // that thread, not here.
     protocol->deleteLater();
     connection->deleteLater();
+#if QT_CONFIG(thread)
     workerThread->quit();
     workerThread->wait();
     delete workerThread;
+#endif
 }
 
 /*!
